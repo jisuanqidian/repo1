@@ -1,0 +1,52 @@
+#!/bin/python3.6
+import sys
+import re
+import argparse
+
+keywords = ['class','function','task','interface','module','program','property','sequence']
+endkeywords = ['end'+i for i in keywords]
+
+parser = argparse.ArgumentParser(prog = 'add_end_name')
+parser.add_argument('File' , type = str )
+parser.add_argument('-d'  ,'--dry_run', action  = 'store_true')
+args = parser.parse_args()
+
+str_kwd = '|'.join(keywords)
+str_endkwd = '|'.join(endkeywords)
+
+def extract_name(line):
+    if 'extends' in line:
+        match = re.search(r'^ *(virtual )?\b({})\b +(\w+)'.format(str_kwd),line)
+    else :
+        match = re.search(r'^ *(virtual )?\b({})\b (\w+ )?(\w+::)?(\w+)'.format(str_kwd),line)
+    if 'extends' in line:
+        key_ind = 3
+    else :
+        key_ind = 5
+    print(match.group(2)+'::'+match.group(key_ind))
+    return [match.group(2),match.group(key_ind)]
+
+fileName = args.File
+fileHandle = open(fileName,'r')
+lines = []
+name = {}
+for line in fileHandle:
+    if bool(re.search(r'^ *(virtual )?\b({})\b'.format(str_kwd),line)):
+        result = extract_name(line)
+        name[result[0]] = result[1]
+        lines.append(line)
+    elif bool(re.search(r'^ *\b({}) *(//.*)?$'.format(str_endkwd),line)):
+        match = re.search(r'^ *\b({}) *(//.*)?'.format(str_endkwd),line)
+        new_line = line.replace(match.group(1),match.group(1)+' : '+name[match.group(1)[3:]])
+        lines.append(new_line)
+        print(line.rstrip())
+        print(new_line.rstrip())
+    else :
+        lines.append(line)
+fileHandle.close()
+
+if not args.dry_run:
+    fileHandle = open(fileName,'w')
+    for i in lines:
+        fileHandle.write(i)
+    fileHandle.close()
