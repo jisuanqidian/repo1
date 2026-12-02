@@ -1,0 +1,27 @@
+#!/bin/python3.6
+
+import os
+import sys
+import shlex
+import argparse
+import subprocess
+
+parser = argparse.ArgumentParser(prog='bsb')
+parser.add_argument('command'                           , type = str , nargs = '*')
+parser.add_argument('-ho' ,'--host'   , default = 'any' , type = str)
+parser.add_argument('-r'  ,'--usage'  , default = 'any' , type = str)
+parser.add_argument('-d'  ,'--dry_run', action  = 'store_true')
+
+args = parser.parse_args()
+cmd = ['bsub', '-I']
+if args.host != 'any':
+    cmd.extend(['-m', f'szxsl{args.host.strip()}-ic'])
+if args.usage != 'any':
+    cmd.extend(['-R', f'rusage[mem={args.usage.strip()}000]'])
+
+#command = ' '.join(shlex.quote(arg) for arg in args.command)
+#command = f'bsub -I {host} {usage} {command}'
+cmd.extend(args.command)
+print(cmd)
+if not args.dry_run:
+    subprocess.run(cmd)
