@@ -1,0 +1,14 @@
+#!/bin/python3.6
+
+import os
+import sys
+
+case_name = os.path.abspath(sys.argv[1])
+case_name = case_name.replace('/log/','/wave/')
+case_name = case_name.replace('.log' ,'.fsdb' )
+if not os.path.exists(case_name):
+    print(case_name+" doesn't exist")
+    exit()
+cmdline = f'vd {case_name}'
+print(cmdline)
+os.system(cmdline)
