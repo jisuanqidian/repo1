@@ -1,0 +1,31 @@
+#!/bin/python3.6
+
+import os
+import sys
+import argparse
+
+parser = argparse.ArgumentParser(prog = 'bmd')
+parser.add_argument('command'                           , type = str , nargs = '*')
+parser.add_argument('-r'  ,'--usage'  , default = 'any' , type = str)
+parser.add_argument('-d'  ,'--dry_run', action  = 'store_true')
+
+args = parser.parse_args()
+host = ''
+usage = ''
+command = ''
+if args.usage != 'any' and args.usage.isdigit():
+    usage = f'-R "rusage[mem={args.usage.strip()}000]"'
+else :
+    print('use -r num(G) to modify a bjobs ID')
+    exit()
+
+for i in args.command :
+    if not i.isdigit() :
+        print('use num(ID) to modify a bjobs ID')
+        exit()
+command = ' '.join(args.command)
+command = f'bmod {usage} {command}'
+
+print(command)
+if not args.dry_run :
+    os.system(command)
