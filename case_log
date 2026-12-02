@@ -1,0 +1,13 @@
+#!/bin/python3.6
+
+import sys, subprocess, shlex
+
+file, *keys = sys.argv[1:]
+
+cmd = f"cat {shlex.quote(file)}"
+for k in keys:
+    cmd += f" | grep {shlex.quote(k)}"
+cmd += " | awk '{print $1}'"
+
+subprocess.run(cmd, shell=True)
+
