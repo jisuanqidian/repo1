@@ -1,8 +1,10 @@
 import subprocess
 import threading
 import time
+import os
 import sys
 from info import *
+import signal
 
 job_num = 0
 
@@ -23,15 +25,12 @@ def submit_job(command,job_info) :
     return job_id
 
 def check_job_status(job_id) :
-    command = f'bjobs {job_id}'
-    output = subprocess.check_output(command, shell=True).decode()
-
+    output = subprocess.check_output(f'bjobs {job_id}', shell=True).decode()
     status = None
     for line in output.splitlines() :
         if job_id in line :
             status = line.split()[2]
             break
-
     return status
 
 def monitor_job(job_id,job_info) :
@@ -41,15 +40,15 @@ def monitor_job(job_id,job_info) :
         status = check_job_status(job_id)
         if status in ['DONE', 'EXIT'] :
             end_time = time.time()
-            elaspsed_time = end_time - start_time
-            time_d = time_transform(elaspsed_time)
+            elapsed_time = end_time - start_time
+            time_d = time_transform(elapsed_time)
             print(green_info(f'[{job_info}]')+f' Job {job_id} has completed with status: {status} in' + print_time(time_d))
             job_num -= 1
             break
         else :
             end_time = time.time()
-            elaspsed_time = end_time - start_time
-            time_d = time_transform(elaspsed_time)
+            elapsed_time = end_time - start_time
+            time_d = time_transform(elapsed_time)
             print_info = green_info(f'[{job_info}]')+f' Job {job_id} is running with status: {status} for' + print_time(time_d)
             sys.stdout.write(f'\r{print_info}\n')
             sys.stdout.flush()
@@ -61,8 +60,8 @@ def summary_info() :
     start_time = time.time()
     while job_num != 0 :
         current_time = time.time()
-        elaspsed_time = current_time - start_time
-        time_d = time_transform(elaspsed_time)
+        elapsed_time = current_time - start_time
+        time_d = time_transform(elapsed_time)
         #print('\rregression has running for' + print_time(time_d))
         sys.stdout.write('\rregression has running for' + print_time(time_d) + '\n')
         sys.stdout.flush()
@@ -80,6 +79,14 @@ def print_time(time_d) :
     second = f' {time_d["second"]} seconds'
     return hour + minute + second
 
+def kill_jobs(job_ids) :
+    def sig_handler(signum,frame):
+        for job_id in job_ids :
+            print(f'bkill {job_id}')
+            os.system(f'bkill {job_id}')
+        exit()
+    return sig_handler
+
 def main(job_commands,job_infos) :
     global job_num
 
@@ -93,6 +100,8 @@ def main(job_commands,job_infos) :
         job_id = submit_job(job_commands,job_infos)
         job_ids.append(job_id)
         job_infos = [job_infos]
+
+    signal.signal(signal.SIGINT,kill_jobs(job_ids))
 
     threads = []
 
@@ -113,9 +122,9 @@ def main(job_commands,job_infos) :
 
 if __name__ == '__main__' :
     job_commands = [
-        'bsub sleep 2',
-        'bsub sleep 2',
-        'bsub sleep 2',
+        'sleep 2',
+        'sleep 2',
+        'sleep 2',
     ]
-    job_infos = ['sleep2','sleep2','sleep2']
+    job_infos = ['sleep0','sleep1','sleep2']
     main(job_commands,job_infos)
