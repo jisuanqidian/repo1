@@ -25,7 +25,7 @@ def check_keyword_in_file(filename,keywords=[r'^\bError\b','UVM_ERROR','UVM_FATA
             for skip in range(skip_lines_num) :
                 next(file)
             for line in file :
-                if re.search('UVM Report.*Summary',line) != None :
+                if re.search('UVM Report.*Summary',line):
                     return 0
                 if any(re.search(text,line,re.IGNORECASE) for text in keywords) :
                     return 1
