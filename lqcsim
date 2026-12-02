@@ -65,7 +65,7 @@ def parse_case_name() :
                 case_parse_re = case_parse.replace('*','.*')
                 if any(re.search(case_parse_re,i) for i in m_cfg.caseName) :
                     for i in m_cfg.caseName :
-                        if re.search(case_parse_re,i) != None :
+                        if re.search(case_parse_re,i) :
                             caseName.append(i)
                 else :
                     warn_info(f'{case_parse} is not a valid case')
@@ -201,9 +201,23 @@ def summary_print(sim_cmd_list,caseName) :
         for i in re.findall(r'\/[^ ]*\/run\.log',sim_cmd) :
             run_log = ('{:s}'.format(i.strip()))
         if check_error(run_log) :
+            summary += red_info("\
+                    \r _____     _ _\
+                    \n|  ___|_ _(_) |\
+                    \n| |_ / _` | | |\
+                    \n|  _| (_| | | |\
+                    \n|_|  \__,_|_|_|\
+                    \033[0m\n\n",True)
             summary += '{:s} {:s}\n'.format(red_info('[fail]',True),caseName[index])
             #print('{:s} {:s}'.format(red_info('[fail]',True),caseName[index]))
         else :
+            summary += milk_green_info("\
+                    \r _ __   __ _ ___ ___\
+                    \n| '_ \ / _` / __/ __|\
+                    \n| |_) | (_| \__ \__ \ \
+                    \n| .__/ \__,_|___/___/\
+                    \n|_|\
+                    \033[0m\n\n",True)
             summary += '{:s} {:s}\n'.format(milk_green_info('[pass]',True),caseName[index])
             #print('{:s} {:s}'.format(green_info('[pass]',True),caseName[index]))
         for i in re.findall(r'\+ntb_random_seed=\d*',sim_cmd) :
@@ -298,44 +312,6 @@ def main() :
         #        os.system('{:s} {:s}'.format(bsub_cmd,sim_cmd))
         if args.dry_run != True :
             summary_print(sim_cmd_list,caseName)
-            #summary = ''
-            #print('')
-            #for index,sim_cmd in enumerate(sim_cmd_list) :
-            #    for i in re.findall(r'\/[^ ]*\/run\.log',sim_cmd) :
-            #        run_log = ('{:s}'.format(i.strip()))
-            #    if check_error(run_log) :
-            #        summary += '{:s} {:s}\n'.format(red_info('[fail]',True),caseName[index])
-            #        #print('{:s} {:s}'.format(red_info('[fail]',True),caseName[index]))
-            #    else :
-            #        summary += '{:s} {:s}\n'.format(green_info('[pass]',True),caseName[index])
-            #        #print('{:s} {:s}'.format(green_info('[pass]',True),caseName[index]))
-            #    for i in re.findall(r'\+ntb_random_seed=\d*',sim_cmd) :
-            #        summary += '[seed] {:s}\n'.format(i.strip().split('=')[1])
-            #        #print('[seed] {:s}'.format(i.strip().split('=')[1]))
-            #    summary += f'[run.log path] {run_log}\n'
-            #    #print(f'[run.log path] {run_log}')
-            #    for i in re.findall(r'\/[^ ]*\/wave\.fsdb',sim_cmd) :
-            #        summary += '[wave.fsdb path] {:s}\n'.format(i.strip())
-            #        #print('[wave.fsdb path] {:s}'.format(i.strip()))
-            #print(summary)
-            #if len(sim_cmd_list) > 1 :
-            #    rename_hist_files(paths['tc'],'summary.log')
-            #    with open(paths['tc']+'/summary.log', mode = 'w') as file :
-            #        file.write(summary)
 
 if __name__ == '__main__' :
     main()
-
-#def font(font_color,backgroud,mode) :
-#    ['DEFAULT']   = '0'
-#    ['BRIGHT']    = '1'
-#    ['UNDERLINE'] = '4'
-#    ['BLACK']     = '30'
-#    ['RED']       = '31'
-#    ['GREEN']     = '32'
-#    ['YELLOW']    = '33'
-#    ['BLUE']      = '34'
-#    ['MAGENTA']   = '35'
-#    ['CYAN']      = '36'
-#    ['WHITE']     = '37'
-#    return
