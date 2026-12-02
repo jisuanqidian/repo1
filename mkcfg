@@ -1,0 +1,31 @@
+#!/bin/python3.6
+import fileinput
+
+makefile_str = r'''
+ifeq ($(name),on)
+    log_name = $(tc)
+    wave_name = $(tc)
+endif
+
+override RED   = \033[38;2;235;44;44m
+override GREEN = \033[38;2;135;255;145m
+
+BRIGHT_RED = \033[1;38;2;235;44;44m
+fe:
+	@printf "\n$(BRIGHT_RED)********* [cmp log] **********$(COLOR_DFLT) $(LOG_DIR)/cmp.log\n" 
+	@printf "\n>>>>>>>>>$(COLOR_DFLT) First Error:\n" 
+	@ag '^Error' $(LOG_DIR)/cmp.log -m 1 | cut -d: -f1 | xargs -i sed -n '{},/^$$/p' $(LOG_DIR)/cmp.log 
+	@printf "<<<<<<<<<\n"
+'''
+
+target_line  = 'include ../../../../script/prj_sim.mk'
+target_line2 = 'include ../../../script/prj_sim.mk'
+
+try:
+    with fileinput.input('cfg/sim.mk',inplace = True) as file:
+        for line in file:
+            if line.strip() == target_line or line.strip() == target_line2:
+                print(makefile_str)
+            print(line.rstrip())
+except Exception as e:
+    print(e)
