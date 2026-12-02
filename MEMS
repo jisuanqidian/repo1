@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+
+import subprocess
+import re
+import sys
+from collections import defaultdict
+
+show_detail = True
+user_filter = set()
+
+usage = """Usage:
+    python mem_stat.py
+    python mem_stat.py sum
+    python mem_stat.py user1 user2
+    python mem_stat.py user1 sum
+    python mem_stat.py sum user1 user2
+
+Options:
+    sum    Show summary only (hide per-job details)
+    -h     Show this help message
+"""
+
+for arg in sys.argv[1:]:
+
+    if arg == "-h":
+        print(usage)
+        sys.exit(0)
+
+    elif arg.lower() == "sum":
+        show_detail = False
+
+    else:
+        user_filter.add(arg)
+
+def run(cmd):
+    return subprocess.check_output(
+        cmd,
+        shell=True,
+        universal_newlines=True,
+        stderr=subprocess.DEVNULL
+    )
+
+
+def mem_to_gb(s):
+    s = s.strip()
+
+    m = re.search(
+        r'([\d\.]+)\s*([KMGT]?)(?:bytes|byte|B)?',
+        s,
+        re.I
+    )
+
+    if not m:
+        return 0.0
+
+    value = float(m.group(1))
+    unit = m.group(2).upper()
+
+    if unit == "K":
+        return value / 1024.0 / 1024.0
+    elif unit == "M":
+        return value / 1024.0
+    elif unit == "G":
+        return value
+    elif unit == "T":
+        return value * 1024.0
+
+    return value / 1024.0 / 1024.0 / 1024.0
+
+
+jobs = []
+
+try:
+    out = run("bjobs -u all -noheader")
+except:
+    print("ERROR: bjobs failed")
+    sys.exit(1)
+
+for line in out.splitlines():
+
+    fs = line.split()
+
+    if len(fs) < 3:
+        continue
+
+    jobid = fs[0]
+    user = fs[1]
+    stat = fs[2]
+
+    if user_filter and user not in user_filter:
+        continue
+
+    jobs.append((jobid, user, stat))
+
+jobs.sort(key=lambda x: (x[1], int(x[0])))
+
+all_stat = defaultdict(
+    lambda: {
+        "jobs": 0,
+        "req": 0.0,
+        "max": 0.0,
+        "avg": 0.0
+    }
+)
+
+rusage_stat = defaultdict(
+    lambda: {
+        "jobs": 0,
+        "req": 0.0,
+        "max": 0.0,
+        "avg": 0.0
+    }
+)
+
+if show_detail:
+    print(
+        "{:<10} {:<15} {:>10} {:>10} {:>10}".format(
+            "JOBID",
+            "USER",
+            "MAX(GB)",
+            "AVG(GB)",
+            "REQ(GB)"
+        )
+    )
+
+for jobid, user, stat in jobs:
+
+    try:
+        info = run("bjobs -l {}".format(jobid))
+    except:
+        continue
+
+    max_mem = 0.0
+    avg_mem = 0.0
+    req_mem = 0.0
+
+    m = re.search(r"MAX MEM:\s*([^;\n]+)", info)
+    if m:
+        max_mem = mem_to_gb(m.group(1))
+
+    m = re.search(r"AVG MEM:\s*([^;\n]+)", info)
+    if m:
+        avg_mem = mem_to_gb(m.group(1))
+
+    m = re.search(r"rusage\[mem=([0-9\.]+)\]", info)
+    if m:
+        req_mem = float(m.group(1)) / 1000.0
+
+    if show_detail:
+        print(
+            "{:<10} {:<15} {:>10.1f} {:>10.1f} {:>10.1f}".format(
+                jobid,
+                user,
+                max_mem,
+                avg_mem,
+                req_mem
+            )
+        )
+
+    all_stat[user]["jobs"] += 1
+    all_stat[user]["req"] += req_mem
+    all_stat[user]["max"] += max_mem
+    all_stat[user]["avg"] += avg_mem
+
+    # Only count jobs that are actually running (not pending/suspended/etc.)
+    # towards the rusage utilization stats.
+    if req_mem > 0 and stat == "RUN":
+        rusage_stat[user]["jobs"] += 1
+        rusage_stat[user]["req"] += req_mem
+        rusage_stat[user]["max"] += max_mem
+        rusage_stat[user]["avg"] += avg_mem
+
+
+print("")
+print("=" * 90)
+print("ALL JOBS")
+print("=" * 90)
+
+print(
+    "{:<15} {:>6} {:>12} {:>12} {:>12}".format(
+        "USER",
+        "JOBS",
+        "REQ_SUM",
+        "MAX_SUM",
+        "AVG_SUM"
+    )
+)
+
+total_jobs = 0
+total_req = 0.0
+total_max = 0.0
+total_avg = 0.0
+
+for user in sorted(all_stat.keys()):
+
+    s = all_stat[user]
+
+    print(
+        "{:<15} {:>6} {:>12.1f} {:>12.1f} {:>12.1f}".format(
+            user,
+            s["jobs"],
+            s["req"],
+            s["max"],
+            s["avg"]
+        )
+    )
+
+    total_jobs += s["jobs"]
+    total_req += s["req"]
+    total_max += s["max"]
+    total_avg += s["avg"]
+
+print("-" * 90)
+
+print(
+    "{:<15} {:>6} {:>12.1f} {:>12.1f} {:>12.1f}".format(
+        "TOTAL",
+        total_jobs,
+        total_req,
+        total_max,
+        total_avg
+    )
+)
+
+print("")
+print("=" * 90)
+print("JOBS WITH RUSAGE (RUNNING ONLY)")
+print("=" * 90)
+
+print(
+    "{:<15} {:>6} {:>12} {:>12} {:>12} {:>10}".format(
+        "USER",
+        "JOBS",
+        "REQ_SUM",
+        "MAX_SUM",
+        "AVG_SUM",
+        "UTIL%"
+    )
+)
+
+total_jobs = 0
+total_req = 0.0
+total_max = 0.0
+total_avg = 0.0
+
+for user in sorted(rusage_stat.keys()):
+
+    s = rusage_stat[user]
+
+    util = 0.0
+    if s["req"] > 0:
+        util = s["max"] / s["req"] * 100.0
+
+    print(
+        "{:<15} {:>6} {:>12.1f} {:>12.1f} {:>12.1f} {:>9.1f}".format(
+            user,
+            s["jobs"],
+            s["req"],
+            s["max"],
+            s["avg"],
+            util
+        )
+    )
+
+    total_jobs += s["jobs"]
+    total_req += s["req"]
+    total_max += s["max"]
+    total_avg += s["avg"]
+
+print("-" * 90)
+
+util = 0.0
+if total_req > 0:
+    util = total_max / total_req * 100.0
+
+print(
+    "{:<15} {:>6} {:>12.1f} {:>12.1f} {:>12.1f} {:>9.1f}".format(
+        "TOTAL",
+        total_jobs,
+        total_req,
+        total_max,
+        total_avg,
+        util
+    )
+)
