@@ -1,0 +1,71 @@
+#!/bin/python3.6
+import os
+import fileinput
+import sys
+import re
+
+perl_str = r'''
+$SIG{INT} = sub {
+    print "\n Ctrl+C, terminate int LSF jobs...\n";
+    foreach my $bjobid (keys %cmd_pid) {
+        system("echo Terminating LSF ----- job $bjobid ----- mode $cmd_pid{$bjobid}");
+        system("bkill $bjobid");
+    }
+    my $job_count = scalar keys %ncrun_pid;
+    $suppress_output = ($job_count > 100) ? 1 : 0;
+
+    if ($suppress_output) {
+        system("bkill " . join(" ",keys %ncrun_pid) . " > /dev/null");
+    }
+    else {
+        foreach my $bjobid (keys %ncrun_pid) {
+            #print "terminating bjob ID: $bjobid\n";
+            system("bkill $bjobid");
+        }
+    }
+
+    print "all jobs terminated, exiting\n";
+    exit(1);
+};
+'''
+
+try :
+    if sys.argv[1] != None:
+        pl_file = sys.argv[1]
+        with fileinput.input(pl_file,inplace = True) as file:
+            for line in file:
+                if line.strip() == 'use File::Basename;':
+                    print(perl_str)
+                print(line.rstrip())
+except :
+    filelist = os.listdir('cfg')
+    pllist = [i for i in filelist if i.endswith('.pl')]
+    for name in pllist:
+        for i in open('cfg/'+name,'r'):
+            skip = 0
+            if 'INT' in i:
+                skip = 1
+                break
+        if skip == 1:
+            continue
+        print(name)
+        with fileinput.input('cfg/'+name,inplace = True,backup = '.bak') as file:
+            for line in file:
+                if line.strip() == 'use File::Basename;':
+                    print(perl_str)
+                print(line.rstrip())
+
+prj_regress_path = os.getenv("PRJ_ROOT_PATH") + '/script/prj_regress.pl'
+for i in open(prj_regress_path,'r'):
+    if re.search(r'^     @cmd_pid',i):
+        exit()
+print(prj_regress_path)
+with fileinput.input(prj_regress_path,inplace = True,backup = '.bak') as file:
+    for line in file:
+        if re.search(r'^    my %cmd_pid;',line):
+            print('    #my %cmd_pid;')
+        else :
+            print(line.rstrip())
+        if line.strip() == '@cmp_mode;':
+            print('     @cmd_pid;')
+
